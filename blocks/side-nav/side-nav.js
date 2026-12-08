@@ -14,6 +14,42 @@ function normalizePath(path) {
   return path.replace(/\/+$/, '').replace(/\.html$/i, '') || '/';
 }
 
+function buildNavigationList(sourceList) {
+  const list = document.createElement('ul');
+  [...sourceList.children].forEach((item) => {
+    if (item.tagName !== 'LI') return;
+
+    const childList = [...item.children].find((child) => child.tagName === 'UL');
+    const labelNode = [...item.childNodes].find((node) => (
+      node !== childList && (node.nodeType !== Node.TEXT_NODE || node.textContent.trim())
+    ));
+    let link = null;
+    if (labelNode instanceof Element) {
+      link = labelNode.matches('a') ? labelNode : labelNode.querySelector('a');
+    }
+    const label = link?.textContent.trim()
+      || labelNode?.textContent.trim().replace(/^<details>\s*/i, '').trim()
+      || '';
+    const navItem = document.createElement('li');
+
+    if (childList) {
+      const details = document.createElement('details');
+      const summary = document.createElement('summary');
+      if (link) summary.append(link.cloneNode(true));
+      else summary.textContent = label;
+      details.append(summary, buildNavigationList(childList));
+      navItem.append(details);
+    } else if (link) {
+      navItem.append(link.cloneNode(true));
+    } else {
+      navItem.textContent = label;
+    }
+
+    list.append(navItem);
+  });
+  return list;
+}
+
 function markCurrentPage(nav) {
   const currentPath = normalizePath(window.location.pathname);
   const currentLink = [...nav.querySelectorAll('a[href]')].find((link) => {
@@ -131,12 +167,15 @@ export default async function decorate(block) {
   }
 
   const fragment = await loadFragment(`${navPrefix}/nav/${book}`);
-  const nav = fragment?.querySelector('nav[aria-label="Help topics"]');
-  if (!nav) {
+  const sourceList = fragment?.querySelector('ul');
+  if (!sourceList) {
     showUnavailable(block, `Navigation fragment not found for "${book}".`);
     return;
   }
 
+  const nav = document.createElement('nav');
+  nav.setAttribute('aria-label', 'Help topics');
+  nav.append(buildNavigationList(sourceList));
   markCurrentPage(nav);
   block.replaceChildren(nav);
   createPageLayout(block);

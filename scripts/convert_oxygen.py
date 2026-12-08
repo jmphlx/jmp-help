@@ -830,23 +830,14 @@ def build_nav(
     return walk(root, root_relative, top=True)
 
 
-def on_path(node: NavNode, current: str) -> bool:
-    """True when the current route is this node or one of its descendants."""
-    return bool(current) and (node.route == current or any(on_path(child, current) for child in node.children))
-
-
-def nav_item(node: NavNode, current: str, prefix: str, opened: Optional[bool] = None) -> str:
-    aria = ' aria-current="page"' if node.route and node.route == current else ""
+def nav_item(node: NavNode, prefix: str) -> str:
     if node.route:
-        link = f'<a href="{html.escape(prefix + node.route, quote=True)}"{aria}>{html.escape(node.title)}</a>'
+        label = f'<a href="{html.escape(prefix + node.route, quote=True)}">{html.escape(node.title)}</a>'
     else:
-        link = html.escape(node.title)
-    if not node.children:
-        return f"<li>{link}</li>"
-    is_open = on_path(node, current) if opened is None else opened
-    inner = "".join(nav_item(child, current, prefix) for child in node.children)
-    open_attr = " open" if is_open else ""
-    return f"<li><details{open_attr}><summary>{link}</summary><ul>{inner}</ul></details></li>"
+        label = html.escape(node.title)
+    children = "".join(nav_item(child, prefix) for child in node.children)
+    nested_list = f"<ul>{children}</ul>" if children else ""
+    return f"<li>{label}{nested_list}</li>"
 
 
 def library_markup(nav: list[NavNode], prefix: str, categories: set[str]) -> str:
@@ -862,8 +853,8 @@ def library_markup(nav: list[NavNode], prefix: str, categories: set[str]) -> str
 
 
 def book_markup(book: NavNode, prefix: str) -> str:
-    """One book's full tree, collapsed; the side-nav block opens the path to the current page at runtime."""
-    return f'<nav aria-label="Help topics"><ul>{nav_item(book, "", prefix, opened=False)}</ul></nav>'
+    """Render a plain nested list; the side-nav block adds navigation semantics at runtime."""
+    return f"<ul>{nav_item(book, prefix)}</ul>"
 
 
 def side_nav_block(book: str, prefix: str) -> str:
