@@ -1,0 +1,143 @@
+import { loadFragment } from '../fragment/fragment.js';
+
+function showUnavailable(block, reason) {
+  block.replaceChildren();
+  const message = document.createElement('p');
+  message.className = 'side-nav-error';
+  message.textContent = 'Help navigation is unavailable.';
+  block.append(message);
+  // eslint-disable-next-line no-console
+  console.error(`Side nav: ${reason}`);
+}
+
+function normalizePath(path) {
+  return path.replace(/\/+$/, '').replace(/\.html$/i, '') || '/';
+}
+
+function markCurrentPage(nav) {
+  const currentPath = normalizePath(window.location.pathname);
+  const currentLink = [...nav.querySelectorAll('a[href]')].find((link) => {
+    const url = new URL(link.href, window.location.href);
+    return url.origin === window.location.origin && normalizePath(url.pathname) === currentPath;
+  });
+
+  if (!currentLink) return;
+
+  currentLink.setAttribute('aria-current', 'page');
+  currentLink.closest('li')?.classList.add('is-current');
+  let parentDetails = currentLink.closest('details');
+  while (parentDetails) {
+    parentDetails.open = true;
+    parentDetails = parentDetails.parentElement.closest('details');
+  }
+}
+
+function createPageLayout(block) {
+  const section = block.closest('.side-nav-container');
+  if (!section) return;
+
+  const layout = document.createElement('div');
+  layout.className = 'side-nav-layout';
+
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'side-nav-toggle';
+  toggle.setAttribute('aria-label', 'Open table of contents');
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.setAttribute('aria-controls', 'side-nav-panel');
+  const icon = document.createElement('span');
+  icon.className = 'side-nav-toggle-icon';
+  icon.setAttribute('aria-hidden', 'true');
+  toggle.append(icon, 'Contents');
+
+  const backdrop = document.createElement('button');
+  backdrop.type = 'button';
+  backdrop.className = 'side-nav-backdrop';
+  backdrop.setAttribute('aria-label', 'Close table of contents');
+
+  const rail = document.createElement('aside');
+  rail.className = 'side-nav-rail';
+  rail.id = 'side-nav-panel';
+  const content = document.createElement('div');
+  content.className = 'side-nav-content';
+
+  const closeMenu = (restoreFocus = true) => {
+    layout.classList.remove('is-nav-open');
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-label', 'Open table of contents');
+    // eslint-disable-next-line no-use-before-define
+    window.removeEventListener('keydown', onKeyDown);
+    if (restoreFocus) toggle.focus();
+  };
+  const onKeyDown = (event) => {
+    if (event.key === 'Escape') closeMenu();
+  };
+
+  toggle.addEventListener('click', () => {
+    const isOpen = layout.classList.toggle('is-nav-open');
+    toggle.setAttribute('aria-expanded', String(isOpen));
+    toggle.setAttribute('aria-label', isOpen ? 'Close table of contents' : 'Open table of contents');
+    if (isOpen) {
+      window.addEventListener('keydown', onKeyDown);
+      rail.querySelector('a')?.focus();
+    } else {
+      window.removeEventListener('keydown', onKeyDown);
+    }
+  });
+  backdrop.addEventListener('click', () => closeMenu());
+  rail.addEventListener('click', (event) => {
+    if (event.target instanceof Element && event.target.closest('a')) closeMenu();
+  });
+  window.matchMedia('(min-width: 900px)').addEventListener('change', (event) => {
+    if (event.matches) closeMenu(false);
+  });
+
+  [...section.children].forEach((child) => {
+    if (child.contains(block)) {
+      block.remove();
+      if (child !== block && child.childNodes.length > 0) content.append(child);
+    } else {
+      content.append(child);
+    }
+  });
+
+  rail.append(block);
+  layout.append(toggle, backdrop, rail, content);
+  section.append(layout);
+}
+
+/**
+ * Loads the book-specific navigation fragment and expands the current page path.
+ * @param {Element} block The side-nav block element
+ */
+export default async function decorate(block) {
+  const row = block.firstElementChild;
+  const cells = row ? [...row.children] : [];
+  const book = cells[0]?.textContent.trim();
+  const prefix = cells[1]?.textContent.trim();
+  const navPrefix = prefix?.replace(/\/+$/, '');
+
+  if (
+    !book
+    || !/^[a-z0-9-]+$/i.test(book)
+    || !navPrefix
+    || !prefix.startsWith('/')
+    || prefix.startsWith('//')
+    || prefix.split('/').includes('..')
+    || /[?#\\]/.test(prefix)
+  ) {
+    showUnavailable(block, 'The block needs a valid book key and URL prefix.');
+    return;
+  }
+
+  const fragment = await loadFragment(`${navPrefix}/nav/${book}`);
+  const nav = fragment?.querySelector('nav[aria-label="Help topics"]');
+  if (!nav) {
+    showUnavailable(block, `Navigation fragment not found for "${book}".`);
+    return;
+  }
+
+  markCurrentPage(nav);
+  block.replaceChildren(nav);
+  createPageLayout(block);
+}

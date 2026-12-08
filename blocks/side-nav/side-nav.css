@@ -1,0 +1,225 @@
+.side-nav-container > .side-nav-layout {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 32px;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+.side-nav-rail {
+  box-sizing: border-box;
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: calc(100vh - var(--nav-height));
+  overflow-y: auto;
+  border-right: 1px solid #ddd;
+  padding: 8px 10px 16px;
+}
+
+.side-nav-content {
+  min-width: 0;
+  max-width: 1200px;
+  padding: 20px 32px 40px 6px;
+}
+
+.side-nav nav {
+  font-family: Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.side-nav ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.side-nav ul ul ul {
+  margin-left: 14px;
+}
+
+.side-nav li {
+  margin: 0;
+}
+
+.side-nav summary {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 5px;
+  border-left: 5px solid transparent;
+  cursor: pointer;
+  list-style: none;
+}
+
+.side-nav summary::-webkit-details-marker {
+  display: none;
+}
+
+.side-nav details > summary::after {
+  box-sizing: border-box;
+  width: 7px;
+  height: 7px;
+  margin-left: 8px;
+  border-right: 1.5px solid currentcolor;
+  border-bottom: 1.5px solid currentcolor;
+  content: '';
+  transform: rotate(-45deg);
+}
+
+.side-nav details[open] > summary::after {
+  transform: rotate(45deg);
+}
+
+.side-nav nav > ul > li > details > summary {
+  font-weight: 700;
+}
+
+.side-nav li > a:any-link {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 5px;
+  border-left: 5px solid transparent;
+  color: #333;
+  text-decoration: none;
+}
+
+.side-nav summary > a:any-link {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  color: #333;
+  text-decoration: none;
+}
+
+.side-nav li.is-current > a,
+.side-nav li.is-current > details > summary {
+  border-left-color: #007dc3;
+  background-color: #efefef;
+}
+
+.side-nav li > a:hover,
+.side-nav li > details > summary:hover {
+  background-color: #f5f5f5;
+}
+
+.side-nav a:any-link {
+  color: inherit;
+}
+
+.side-nav a:focus-visible,
+.side-nav summary:focus-visible {
+  outline: 2px solid #007dc3;
+  outline-offset: -2px;
+}
+
+.side-nav-error {
+  font-size: var(--body-font-size-xs);
+}
+
+.side-nav-toggle,
+.side-nav-backdrop {
+  display: none;
+}
+
+@media (width < 900px) {
+  .side-nav-container > .side-nav-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .side-nav-toggle {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 0;
+    background: #efefef;
+    color: #333;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .side-nav-toggle-icon,
+  .side-nav-toggle-icon::before,
+  .side-nav-toggle-icon::after {
+    box-sizing: border-box;
+    display: block;
+    width: 20px;
+    height: 2px;
+    background: currentcolor;
+  }
+
+  .side-nav-toggle-icon {
+    position: relative;
+  }
+
+  .side-nav-toggle-icon::before,
+  .side-nav-toggle-icon::after {
+    position: absolute;
+    content: '';
+  }
+
+  .side-nav-toggle-icon::before {
+    top: -6px;
+  }
+
+  .side-nav-toggle-icon::after {
+    top: 6px;
+  }
+
+  .side-nav-layout.is-nav-open .side-nav-toggle-icon {
+    background: transparent;
+  }
+
+  .side-nav-layout.is-nav-open .side-nav-toggle-icon::before {
+    top: 0;
+    transform: rotate(45deg);
+  }
+
+  .side-nav-layout.is-nav-open .side-nav-toggle-icon::after {
+    top: 0;
+    transform: rotate(-45deg);
+  }
+
+  .side-nav-layout.is-nav-open .side-nav-backdrop {
+    position: fixed;
+    z-index: 8;
+    top: calc(var(--nav-height) + 40px);
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: block;
+    border: 0;
+    background: rgb(0 0 0 / 32%);
+  }
+
+  .side-nav-rail {
+    position: fixed;
+    z-index: 9;
+    top: calc(var(--nav-height) + 40px);
+    bottom: 0;
+    left: 0;
+    display: none;
+    width: min(300px, 85vw);
+    height: auto;
+    border-right: 1px solid #ddd;
+    background: #fff;
+    box-shadow: 2px 0 8px rgb(0 0 0 / 16%);
+  }
+
+  .side-nav-layout.is-nav-open .side-nav-rail {
+    display: block;
+  }
+
+  .side-nav-content {
+    padding: 0 24px 40px;
+  }
+}
