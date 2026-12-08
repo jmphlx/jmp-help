@@ -96,14 +96,19 @@ function createPageLayout(block) {
   rail.id = 'side-nav-panel';
   const content = document.createElement('div');
   content.className = 'side-nav-content';
+  const isDesktop = window.matchMedia('(min-width: 900px)');
 
   const closeMenu = (restoreFocus = true) => {
     layout.classList.remove('is-nav-open');
     toggle.setAttribute('aria-expanded', 'false');
     toggle.setAttribute('aria-label', 'Open table of contents');
+    const isExpanded = isDesktop.matches && !layout.classList.contains('is-nav-collapsed');
+    document.querySelector('.help-toolbar-contents')?.setAttribute('aria-expanded', String(isExpanded));
     // eslint-disable-next-line no-use-before-define
     window.removeEventListener('keydown', onKeyDown);
-    if (restoreFocus) toggle.focus();
+    if (restoreFocus) {
+      (document.querySelector('.help-toolbar-contents') || toggle).focus();
+    }
   };
   const onKeyDown = (event) => {
     if (event.key === 'Escape') closeMenu();
@@ -113,6 +118,7 @@ function createPageLayout(block) {
     const isOpen = layout.classList.toggle('is-nav-open');
     toggle.setAttribute('aria-expanded', String(isOpen));
     toggle.setAttribute('aria-label', isOpen ? 'Close table of contents' : 'Open table of contents');
+    document.querySelector('.help-toolbar-contents')?.setAttribute('aria-expanded', String(isOpen));
     if (isOpen) {
       window.addEventListener('keydown', onKeyDown);
       rail.querySelector('a')?.focus();
@@ -121,11 +127,20 @@ function createPageLayout(block) {
     }
   });
   backdrop.addEventListener('click', () => closeMenu());
+  document.addEventListener('jmp-help:toggle-contents', (event) => {
+    if (isDesktop.matches) {
+      const isCollapsed = layout.classList.toggle('is-nav-collapsed');
+      event.detail?.trigger?.setAttribute('aria-expanded', String(!isCollapsed));
+    } else {
+      toggle.click();
+    }
+  });
   rail.addEventListener('click', (event) => {
     if (event.target instanceof Element && event.target.closest('a')) closeMenu();
   });
-  window.matchMedia('(min-width: 900px)').addEventListener('change', (event) => {
-    if (event.matches) closeMenu(false);
+  isDesktop.addEventListener('change', () => {
+    layout.classList.remove('is-nav-collapsed');
+    closeMenu(false);
   });
 
   [...section.children].forEach((child) => {

@@ -12,7 +12,7 @@
 .side-nav-rail {
   box-sizing: border-box;
   position: sticky;
-  top: 0;
+  top: var(--nav-height);
   align-self: start;
   height: calc(100vh - var(--nav-height));
   overflow-y: auto;
@@ -24,6 +24,14 @@
   min-width: 0;
   max-width: 1200px;
   padding: 20px 32px 40px 6px;
+}
+
+.side-nav-layout.is-nav-collapsed {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.side-nav-layout.is-nav-collapsed .side-nav-rail {
+  display: none;
 }
 
 .side-nav nav {
@@ -133,66 +141,10 @@
     gap: 0;
   }
 
-  .side-nav-toggle {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    min-height: 40px;
-    padding: 0 12px;
-    border: 0;
-    background: #efefef;
-    color: #333;
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .side-nav-toggle-icon,
-  .side-nav-toggle-icon::before,
-  .side-nav-toggle-icon::after {
-    box-sizing: border-box;
-    display: block;
-    width: 20px;
-    height: 2px;
-    background: currentcolor;
-  }
-
-  .side-nav-toggle-icon {
-    position: relative;
-  }
-
-  .side-nav-toggle-icon::before,
-  .side-nav-toggle-icon::after {
-    position: absolute;
-    content: '';
-  }
-
-  .side-nav-toggle-icon::before {
-    top: -6px;
-  }
-
-  .side-nav-toggle-icon::after {
-    top: 6px;
-  }
-
-  .side-nav-layout.is-nav-open .side-nav-toggle-icon {
-    background: transparent;
-  }
-
-  .side-nav-layout.is-nav-open .side-nav-toggle-icon::before {
-    top: 0;
-    transform: rotate(45deg);
-  }
-
-  .side-nav-layout.is-nav-open .side-nav-toggle-icon::after {
-    top: 0;
-    transform: rotate(-45deg);
-  }
-
   .side-nav-layout.is-nav-open .side-nav-backdrop {
     position: fixed;
     z-index: 8;
-    top: calc(var(--nav-height) + 40px);
+    top: var(--nav-height);
     right: 0;
     bottom: 0;
     left: 0;
@@ -204,7 +156,7 @@
   .side-nav-rail {
     position: fixed;
     z-index: 9;
-    top: calc(var(--nav-height) + 40px);
+    top: var(--nav-height);
     bottom: 0;
     left: 0;
     display: none;

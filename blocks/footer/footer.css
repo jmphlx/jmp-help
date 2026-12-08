@@ -1,20 +1,66 @@
 footer {
-  background-color: var(--light-color);
-  font-size: var(--body-font-size-xs);
+  border-top: 1px solid #d5d5d5;
+  background: #fff;
+  color: #222;
+  font-family: Arial, sans-serif;
+  font-size: 16px;
 }
 
-footer .footer > div {
-  margin: auto;
-  max-width: 1200px;
-  padding: 40px 24px 24px;
+footer .footer > div:first-child {
+  box-sizing: border-box;
+  max-width: 1150px;
+  margin: 32px auto;
+  padding: 18px 24px;
+  background: #087fbd;
+  color: #fff;
+  text-align: center;
 }
 
-footer .footer p {
+footer .footer > div:first-child p {
   margin: 0;
+  line-height: 1.4;
 }
 
-@media (width >= 900px) {
-  footer .footer > div {
-    padding: 40px 32px 24px;
+footer .footer > div:first-child a:any-link {
+  color: #fff;
+  text-decoration: underline;
+}
+
+footer .footer > div:last-child {
+  padding: 34px 24px 42px;
+  border-top: 1px solid #d5d5d5;
+  text-align: center;
+}
+
+footer .footer > div:last-child p {
+  margin: 0;
+  font-weight: 700;
+}
+
+footer .footer > div:last-child p + p {
+  display: flex;
+  justify-content: center;
+  gap: 30px;
+  margin-top: 14px;
+}
+
+footer .footer > div:last-child a:any-link {
+  color: #0876a8;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+footer .footer > div:last-child a:hover {
+  text-decoration: underline;
+}
+
+@media (width < 900px) {
+  footer .footer > div:first-child {
+    margin: 24px 16px;
+  }
+
+  footer .footer > div:last-child p + p {
+    flex-wrap: wrap;
+    gap: 12px 24px;
   }
 }

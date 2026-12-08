@@ -19,6 +19,7 @@ import shutil
 import sys
 import xml.etree.ElementTree as ET
 from collections import Counter
+from datetime import date
 from functools import lru_cache
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
@@ -95,20 +96,14 @@ INLINE_TAGS = {
     "u": "u",
 }
 BLOCK_TAGS = {
-    "dd": "dd",
-    "dl": "dl",
-    "dt": "dt",
     "li": "li",
     "ol": "ol",
     "p": "p",
-    "parml": "dl",
-    "pd": "dd",
-    "pt": "dt",
     "sl": "ul",
     "sli": "li",
     "ul": "ul",
 }
-STRIPPED_BLOCK_TAGS = {"dd", "dt", "li", "p"}
+STRIPPED_BLOCK_TAGS = {"li", "p"}
 BLOCK_CHILD_TAGS = {"codeblock", "dl", "example", "fig", "image", "lines", "note", "ol", "pre", "screen", "section", "simpletable", "table", "ul"}
 NOTE_LABELS = {
     "attention": "Attention",
@@ -128,6 +123,7 @@ NOTE_LABELS = {
 class Key:
     text: str = ""
     href: str = ""
+    map_path: Optional[PurePosixPath] = None
 
 
 @dataclass
@@ -239,6 +235,7 @@ class RenderContext:
     page_links: int = 0
     heading_level: int = 1
     preformatted: int = 0
+    figure_alt_text: Optional[str] = None
     suppress_ids: int = 0
     conref_depth: int = 0
 
@@ -280,7 +277,7 @@ def safe_relative_path(path: str, base: PurePosixPath) -> Optional[PurePosixPath
         candidate = PurePosixPath(decoded.lstrip("/"))
     else:
         candidate = PurePosixPath(posixpath.normpath(posixpath.join(base.parent.as_posix(), decoded)))
-    if candidate.is_absolute() or ".." in candidate.parts or candidate == PurePosixPath("."):
+    if candidate.is_absolute() or candidate == PurePosixPath(".") or candidate.parts[0] == "..":
         return None
     return candidate
 
@@ -290,12 +287,12 @@ def is_remote(href: str) -> bool:
     return bool(parsed.scheme or parsed.netloc)
 
 
-def collect_keys(map_root: ET.Element, keys: dict[str, Key]) -> None:
+def collect_keys(map_root: ET.Element, keys: dict[str, Key], map_path: PurePosixPath) -> None:
     for keydef in map_root.iter("keydef"):
         text = text_of(keydef.find(".//keyword")) or text_of(keydef.find(".//navtitle"))
         href = keydef.get("href") or ""
         for name in (keydef.get("keys") or "").split():
-            keys.setdefault(name, Key(text=text, href=href))
+            keys.setdefault(name, Key(text=text, href=href, map_path=map_path))
 
 
 def discover_topics(
@@ -317,7 +314,7 @@ def discover_topics(
         if map_root is None:
             issues.append(Issue(map_path.as_posix(), "missing-map", map_path.as_posix(), "Map file was not found."))
             return
-        collect_keys(map_root, keys)
+        collect_keys(map_root, keys, map_path)
         walk(map_root, map_path)
 
     def walk(node: ET.Element, map_path: PurePosixPath) -> None:
@@ -406,7 +403,9 @@ def embed_image(relative: PurePosixPath, context: RenderContext, value: str) -> 
     return image_data_uri(str(resolved))
 
 
-def image_source(href: str, context: RenderContext) -> Optional[str]:
+def image_source(
+    href: str, context: RenderContext, base_path: Optional[PurePosixPath] = None
+) -> Optional[str]:
     parsed = urlsplit(href)
     scheme = parsed.scheme.lower()
     if scheme in {"http", "https"}:
@@ -416,7 +415,7 @@ def image_source(href: str, context: RenderContext) -> Optional[str]:
     if scheme or parsed.netloc:
         context.issue("unsafe-url", href, "Unsupported image URL was removed.")
         return None
-    target = safe_relative_path(parsed.path, context.current)
+    target = safe_relative_path(parsed.path, base_path or context.current)
     if target is None:
         context.issue("unsafe-path", href, "Reference escapes the source folder.")
         return None
@@ -549,6 +548,14 @@ def render_element(node: ET.Element, context: RenderContext) -> str:
         return f"<code>{render_inline(node, context)}</code>"
     if tag in CODE_TAGS:
         return f"<code>{render_inline(node, context)}</code>"
+    if tag in {"dl", "parml"}:
+        return render_inline(node, context)
+    if tag in {"dt", "pt"}:
+        content = render_inline(node, context).strip()
+        return f"<p><strong>{content}</strong></p>" if content else ""
+    if tag in {"dd", "pd"}:
+        content = render_inline(node, context).strip()
+        return f"<blockquote>{content}</blockquote>" if content else ""
     if tag in BLOCK_TAGS:
         content = render_inline(node, context)
         if tag in STRIPPED_BLOCK_TAGS:
@@ -633,14 +640,20 @@ def render_xref(node: ET.Element, context: RenderContext) -> str:
 
 def render_image(node: ET.Element, context: RenderContext) -> str:
     href = node.get("href") or ""
-    alt = text_of(node.find("alt"))
+    key_map = None
+    alt = context.figure_alt_text or text_of(node.find("alt"))
     if not href:
-        if node.get("keyref"):
-            context.issue("unresolved-keyref", node.get("keyref") or "", "Image key is not supported.")
-        return ""
+        keyref = node.get("keyref") or ""
+        key = context.keys.get(keyref) if keyref else None
+        if key is None or not key.href:
+            if keyref:
+                context.issue("unresolved-keyref", keyref, "Image key is not defined in the map or has no href.")
+            return ""
+        href = key.href
+        key_map = key.map_path
     if not alt:
         context.issue("missing-alt", href, "Image has no alternative text; add it during content review.")
-    src = image_source(href, context)
+    src = image_source(href, context, key_map)
     if src is None:
         return ""
     return f'<img src="{html.escape(src, quote=True)}" alt="{html.escape(alt, quote=True)}">'
@@ -648,10 +661,18 @@ def render_image(node: ET.Element, context: RenderContext) -> str:
 
 def render_fig(node: ET.Element, context: RenderContext) -> str:
     title = node.find("title")
+    title_text = text_of(title)
     caption = ""
-    if title is not None and text_of(title):
-        caption = f"<figcaption>{render_inline(title, context).strip()}</figcaption>"
-    return f"<figure{id_attr(node, context)}>{caption}{render_inline(node, context)}</figure>"
+    if title is not None and title_text:
+        caption = f"<p><strong>{render_inline(title, context).strip()}</strong></p>"
+    previous_alt = context.figure_alt_text
+    if title_text:
+        context.figure_alt_text = title_text
+    try:
+        content = render_inline(node, context)
+    finally:
+        context.figure_alt_text = previous_alt
+    return f"<div{id_attr(node, context)}>{caption}{content}</div>"
 
 
 def render_note(node: ET.Element, context: RenderContext) -> str:
@@ -868,9 +889,74 @@ def side_nav_block(book: str, prefix: str) -> str:
     )
 
 
-def metadata_section(title: str, description: str, robots: str) -> str:
+def shell_nav_markup() -> str:
+    """Render the corporate JMP navigation used by the version-specific header fragment."""
+    links = (
+        ("Learn JMP", "https://community.jmp.com/t5/Learn-JMP/ct-p/learn-jmp"),
+        ("Get Support", "https://community.jmp.com/t5/Support/ct-p/jmp-support"),
+        ("New in JMP", "https://www.jmp.com/en_us/software/new-release/new-in-jmp.html"),
+        ("Community", "https://community.jmp.com/"),
+    )
+    link_items = "".join(
+        f'<li><a href="{html.escape(url, quote=True)}">{html.escape(label)}</a></li>'
+        for label, url in links
+    )
+    return (
+        '<div><p><a class="jmp-logo" href="https://jmp.com/" '
+        'aria-label="JMP Statistical Discovery home"><span class="jmp-wordmark">jmp</span>'
+        '<span class="jmp-tagline">STATISTICAL<br>DISCOVERY</span></a></p></div>'
+        f"<div><ul>{link_items}</ul></div>"
+        '<div><p><a class="try-jmp" href="https://www.jmp.com/en_us/download-jmp-free-trial.html">'
+        "Try JMP</a> "
+        '<a class="buy-jmp" href="https://www.jmp.com/en_us/software/buy-jmp.html">'
+        "Buy JMP</a></p></div>\n"
+    )
+
+
+def shell_footer_markup() -> str:
+    """Render the JMP Help community callout and corporate legal footer."""
+    year = date.today().year
+    return (
+        '<div><p>Want more information? Have questions? Get answers in the JMP '
+        'User Community (<a href="https://community.jmp.com/">community.jmp.com</a>).</p></div>'
+        f"<div><p>&copy; {year} JMP Statistical Discovery LLC. All Rights Reserved.</p>"
+        '<p><a href="https://www.sas.com/en_us/legal/copyright.html">Terms of Use</a> '
+        '<a href="https://www.sas.com/privacy/">Privacy Statement</a> '
+        '<a href="https://www.jmp.com/en/company/contact">Contact Us</a></p></div>\n'
+    )
+
+
+def topic_navigation_order(nodes: list[NavNode]) -> list[str]:
+    """Flatten the side navigation tree into its reading order."""
+    routes = []
+    for node in nodes:
+        if node.route:
+            routes.append(node.route)
+        routes.extend(topic_navigation_order(node.children))
+    return routes
+
+
+def metadata_section(
+    title: str,
+    description: str,
+    robots: str,
+    prefix: str,
+    previous: str = "",
+    next_page: str = "",
+) -> str:
+    base_url = prefix.rstrip("/")
+    nav_url = f"{base_url}/nav" or "/nav"
+    footer_url = f"{base_url}/footer" or "/footer"
     rows = []
-    for key, value in (("title", title), ("description", description), ("robots", robots)):
+    for key, value in (
+        ("title", title),
+        ("description", description),
+        ("robots", robots),
+        ("nav", nav_url),
+        ("footer", footer_url),
+        ("previous", previous),
+        ("next", next_page),
+    ):
         if value:
             rows.append(
                 "<div><div>{}</div><div>{}</div></div>".format(
@@ -882,7 +968,13 @@ def metadata_section(title: str, description: str, robots: str) -> str:
     return '<div><div class="metadata">{}</div></div>\n'.format("".join(rows))
 
 
-def page_markup(topic: Topic, context: RenderContext, robots: str) -> str:
+def page_markup(
+    topic: Topic,
+    context: RenderContext,
+    robots: str,
+    previous: str = "",
+    next_page: str = "",
+) -> str:
     category = category_for(topic)
     category_url = f"{context.prefix}/catalog/{da_slug(category)}"
     home_url = f"{context.prefix}/index"
@@ -899,7 +991,9 @@ def page_markup(topic: Topic, context: RenderContext, robots: str) -> str:
         f"<h1>{html.escape(topic.title)}</h1>"
         f"{body}"
         "</div>\n"
-        + metadata_section(topic.title, topic.description, robots)
+        + metadata_section(
+            topic.title, topic.description, robots, context.prefix, previous, next_page
+        )
     )
 
 
@@ -936,11 +1030,13 @@ def index_markup(topics: list[Topic], prefix: str) -> tuple[str, dict[str, str]]
                 f'<li><a href="{prefix}{page.route}">{html.escape(page.title)}</a></li>'
             )
         catalog.extend(["</ul>", "</div>\n"])
-        catalogs[category] = side_nav_block(da_slug(category), prefix) + "".join(catalog) + metadata_section(
-            f"JMP Help - {category}", "", ""
+        catalogs[category] = (
+            side_nav_block(da_slug(category), prefix)
+            + "".join(catalog)
+            + metadata_section(f"JMP Help - {category}", "", "", prefix)
         )
     home.extend(["</ul>", "</div>\n"])
-    return "".join(home) + metadata_section("JMP Help", "", ""), catalogs
+    return "".join(home) + metadata_section("JMP Help", "", "", prefix), catalogs
 
 
 def as_document(main_markup: str) -> str:
@@ -1035,6 +1131,14 @@ def convert(
     for child in children:
         children_by_parent.setdefault(child.parent_route, []).append(child)
     nav = build_nav(documents, map_relative, top_level_by_rel, children_by_parent)
+    page_routes = topic_navigation_order(nav)
+    neighbors = {
+        route: (
+            page_routes[index - 1] if index > 0 else "",
+            page_routes[index + 1] if index + 1 < len(page_routes) else "",
+        )
+        for index, route in enumerate(page_routes)
+    }
     categories = {category_for(topic) for topic in topics}
 
     topic_paths = {topic.relative.as_posix() for topic in topics}
@@ -1064,8 +1168,10 @@ def convert(
         target_relative = PurePosixPath(f"{topic.route.lstrip('/')}.html")
         target = output_root.joinpath(*target_relative.parts)
         target.parent.mkdir(parents=True, exist_ok=True)
+        previous, next_page = neighbors.get(topic.route, ("", ""))
         target.write_text(
-            as_document(page_markup(topic, context, robots)), encoding="utf-8"
+            as_document(page_markup(topic, context, robots, previous, next_page)),
+            encoding="utf-8",
         )
         manifest_rows.append(
             {
@@ -1098,6 +1204,12 @@ def convert(
             (nav_folder / f"{da_slug(book.book)}.html").write_text(
                 as_document(f"<div>{book_markup(book, prefix)}</div>\n"), encoding="utf-8"
             )
+    (output_root / "nav.html").write_text(
+        as_document(shell_nav_markup()), encoding="utf-8"
+    )
+    (output_root / "footer.html").write_text(
+        as_document(shell_footer_markup()), encoding="utf-8"
+    )
     landing_path = output_root / "index.html"
     landing_path.parent.mkdir(parents=True, exist_ok=True)
     landing_path.write_text(as_document(landing), encoding="utf-8")

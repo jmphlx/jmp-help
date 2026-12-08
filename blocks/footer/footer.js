@@ -13,6 +13,12 @@ export default async function decorate(block) {
 
   // decorate footer DOM
   block.textContent = '';
+  if (!fragment) {
+    block.textContent = 'JMP Help footer is unavailable.';
+    // eslint-disable-next-line no-console
+    console.error(`Footer: fragment not found at "${footerPath}".`);
+    return;
+  }
   const footer = document.createElement('div');
   while (fragment.firstElementChild) footer.append(fragment.firstElementChild);
 
