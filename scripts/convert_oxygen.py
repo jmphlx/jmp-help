@@ -236,6 +236,8 @@ class RenderContext:
     heading_level: int = 1
     preformatted: int = 0
     figure_alt_text: Optional[str] = None
+    figure_chapter: int = 1
+    figure_number: int = 1
     suppress_ids: int = 0
     conref_depth: int = 0
 
@@ -664,7 +666,11 @@ def render_fig(node: ET.Element, context: RenderContext) -> str:
     title_text = text_of(title)
     caption = ""
     if title is not None and title_text:
-        caption = f"<p><strong>{render_inline(title, context).strip()}</strong></p>"
+        caption = (
+            f"<p><strong>Figure {context.figure_chapter}.{context.figure_number} "
+            f"{render_inline(title, context).strip()}</strong></p>"
+        )
+        context.figure_number += 1
     previous_alt = context.figure_alt_text
     if title_text:
         context.figure_alt_text = title_text
@@ -889,27 +895,30 @@ def side_nav_block(book: str, prefix: str) -> str:
     )
 
 
-def shell_nav_markup() -> str:
-    """Render the corporate JMP navigation used by the version-specific header fragment."""
+def shell_header_markup() -> str:
+    """Render the corporate header document imported by all pages in a language."""
     links = (
-        ("Learn JMP", "https://community.jmp.com/t5/Learn-JMP/ct-p/learn-jmp"),
-        ("Get Support", "https://community.jmp.com/t5/Support/ct-p/jmp-support"),
-        ("New in JMP", "https://www.jmp.com/en_us/software/new-release/new-in-jmp.html"),
-        ("Community", "https://community.jmp.com/"),
+        ("Learn JMP", "https://community.jmp.com/t5/Learn-JMP/ct-p/learn-jmp", ""),
+        ("Get Support", "https://community.jmp.com/t5/Support/ct-p/jmp-support", ""),
+        ("New in JMP", "https://www.jmp.com/en_us/software/new-release/new-in-jmp.html", ""),
+        ("Community", "https://community.jmp.com", ""),
+        ("Try JMP", "https://www.jmp.com/en_us/download-jmp-free-trial.html", "try-jmp"),
+        ("Buy JMP", "https://www.jmp.com/en_us/software/buy-jmp.html", "buy-jmp"),
     )
-    link_items = "".join(
-        f'<li><a href="{html.escape(url, quote=True)}">{html.escape(label)}</a></li>'
-        for label, url in links
-    )
+    items = []
+    for label, url, class_name in links:
+        class_attr = f' class="{html.escape(class_name, quote=True)}"' if class_name else ""
+        items.append(
+            f'<li{class_attr}><a href="{html.escape(url, quote=True)}" '
+            f'target="_parent">{html.escape(label)}</a></li>'
+        )
     return (
-        '<div><p><a class="jmp-logo" href="https://jmp.com/" '
-        'aria-label="JMP Statistical Discovery home"><span class="jmp-wordmark">jmp</span>'
-        '<span class="jmp-tagline">STATISTICAL<br>DISCOVERY</span></a></p></div>'
-        f"<div><ul>{link_items}</ul></div>"
-        '<div><p><a class="try-jmp" href="https://www.jmp.com/en_us/download-jmp-free-trial.html">'
-        "Try JMP</a> "
-        '<a class="buy-jmp" href="https://www.jmp.com/en_us/software/buy-jmp.html">'
-        "Buy JMP</a></p></div>\n"
+        '<div class="notPheader">'
+        '<a class="jmp-logo" href="https://jmp.com" title="JMP Statistical Discovery" '
+        'target="_parent"><img src="/blocks/header/jmp-logo.svg" '
+        'alt="JMP Statistical Discovery"></a>'
+        f'<div class="header-menu"><ul>{"".join(items)}</ul></div>'
+        "</div>\n"
     )
 
 
@@ -936,6 +945,42 @@ def topic_navigation_order(nodes: list[NavNode]) -> list[str]:
     return routes
 
 
+def language_prefix(prefix: str) -> str:
+    """Return the first URL segment as the language-level content prefix."""
+    return "/" + PurePosixPath(prefix.strip("/")).parts[0]
+
+
+def topic_chapters(nav: list[NavNode], topics: list[Topic]) -> dict[str, tuple[int, str]]:
+    """Assign chapter numbers, counting the book title as chapter one."""
+    topics_by_route = {topic.route: topic for topic in topics}
+    chapter_by_route: dict[str, tuple[int, str]] = {}
+
+    def assign_chapters(
+        nodes: list[NavNode], chapter_number: int, chapter_root: str
+    ) -> tuple[int, str]:
+        for node in nodes:
+            topic = topics_by_route.get(node.route) if node.route else None
+            if topic is not None and not topic.parent_route:
+                chapter_number += 1
+                chapter_root = topic.route
+            if topic is not None:
+                chapter_by_route[node.route] = (chapter_number, chapter_root or topic.route)
+            chapter_number, chapter_root = assign_chapters(
+                node.children, chapter_number, chapter_root
+            )
+        return chapter_number, chapter_root
+
+    chapter_state: dict[str, tuple[int, str]] = {}
+    for book in nav:
+        book_key = book.book or "root"
+        chapter_number, chapter_root = chapter_state.get(book_key, (1, ""))
+        start_nodes = book.children if book.book else [book]
+        chapter_state[book_key] = assign_chapters(
+            start_nodes, chapter_number, chapter_root
+        )
+    return chapter_by_route
+
+
 def metadata_section(
     title: str,
     description: str,
@@ -945,7 +990,7 @@ def metadata_section(
     next_page: str = "",
 ) -> str:
     base_url = prefix.rstrip("/")
-    nav_url = f"{base_url}/nav" or "/nav"
+    nav_url = f"{language_prefix(prefix)}/nav"
     footer_url = f"{base_url}/footer" or "/footer"
     rows = []
     for key, value in (
@@ -953,6 +998,7 @@ def metadata_section(
         ("description", description),
         ("robots", robots),
         ("nav", nav_url),
+        ("version", prefix),
         ("footer", footer_url),
         ("previous", previous),
         ("next", next_page),
@@ -1088,13 +1134,23 @@ def convert(
     map_name: str = DEFAULT_MAP,
     robots: str = DEFAULT_ROBOTS,
     book: Optional[str] = None,
+    language_output: Optional[Path] = None,
 ) -> dict[str, Union[int, str]]:
     source_root = source.resolve()
     output_root = output.resolve()
+    language_root = (language_output or output_root.parent).resolve()
     if not source_root.is_dir():
         raise ValueError(f"Source folder does not exist: {source_root}")
     if source_root == output_root or source_root.is_relative_to(output_root) or output_root.is_relative_to(source_root):
         raise ValueError("Source and output folders must not contain one another.")
+    if language_root == output_root:
+        raise ValueError("The language-level output must be separate from the version output folder.")
+    if language_root.is_relative_to(output_root):
+        raise ValueError("The language-level output cannot be inside the version output folder.")
+    if not language_root.name:
+        raise ValueError("The language-level output cannot be a filesystem root.")
+    if language_root == source_root or language_root.is_relative_to(source_root):
+        raise ValueError(f"Language-level output must be outside the source folder: {language_root}")
     prefix = normalized_prefix(prefix)
     if limit is not None and limit < 1:
         raise ValueError("--limit must be greater than zero.")
@@ -1132,6 +1188,7 @@ def convert(
         children_by_parent.setdefault(child.parent_route, []).append(child)
     nav = build_nav(documents, map_relative, top_level_by_rel, children_by_parent)
     page_routes = topic_navigation_order(nav)
+    figure_chapters = topic_chapters(nav, topics)
     neighbors = {
         route: (
             page_routes[index - 1] if index > 0 else "",
@@ -1148,9 +1205,18 @@ def convert(
         raise ValueError(f"Lowercase DA names collide for: {', '.join(clashes)}. Rename the source topics.")
     copied_assets: set[str] = set()
     unhandled: Counter = Counter()
-    manifest_rows = []
-    legacy_rows = []
-    for topic in topics:
+    manifest_rows: dict[str, dict[str, str]] = {}
+    legacy_rows: dict[str, dict[str, str]] = {}
+    topic_by_route = {topic.route: topic for topic in topics}
+    listed_routes = set(page_routes)
+    render_topics = [
+        topic_by_route[route] for route in page_routes if route in topic_by_route
+    ]
+    render_topics.extend(topic for topic in topics if topic.route not in listed_routes)
+    figure_counts: dict[str, int] = {}
+    for topic in render_topics:
+        figure_chapter, chapter_root = figure_chapters.get(topic.route, (1, topic.route))
+        figure_number = figure_counts.get(chapter_root, 0) + 1
         context = RenderContext(
             source_root=source_root,
             output_root=output_root,
@@ -1164,33 +1230,29 @@ def convert(
             unhandled=unhandled,
             child_by_node=child_by_node,
             child_by_anchor=child_by_anchor,
+            figure_chapter=figure_chapter,
+            figure_number=figure_number,
         )
+        page = page_markup(topic, context, robots, *neighbors.get(topic.route, ("", "")))
+        figure_counts[chapter_root] = context.figure_number - 1
         target_relative = PurePosixPath(f"{topic.route.lstrip('/')}.html")
         target = output_root.joinpath(*target_relative.parts)
         target.parent.mkdir(parents=True, exist_ok=True)
-        previous, next_page = neighbors.get(topic.route, ("", ""))
-        target.write_text(
-            as_document(page_markup(topic, context, robots, previous, next_page)),
-            encoding="utf-8",
-        )
-        manifest_rows.append(
-            {
-                "source": topic.relative.as_posix(),
-                "output": "/" + target_relative.as_posix(),
-                "legacy_url": topic.legacy_url,
-                "title": topic.title,
-                "description": topic.description,
-                "assets": str(len(context.page_assets)),
-                "internal_links": str(context.page_links),
-            }
-        )
-        legacy_rows.append(
-            {
-                "source": topic.legacy_url,
-                "destination": f"{prefix}{topic.route}",
-                "title": topic.title,
-            }
-        )
+        target.write_text(as_document(page), encoding="utf-8")
+        manifest_rows[topic.route] = {
+            "source": topic.relative.as_posix(),
+            "output": "/" + target_relative.as_posix(),
+            "legacy_url": topic.legacy_url,
+            "title": topic.title,
+            "description": topic.description,
+            "assets": str(len(context.page_assets)),
+            "internal_links": str(context.page_links),
+        }
+        legacy_rows[topic.route] = {
+            "source": topic.legacy_url,
+            "destination": f"{prefix}{topic.route}",
+            "title": topic.title,
+        }
 
     landing, catalogs = index_markup(topics, prefix)
     # Navigation fragments for the side-nav block: one library list and one tree per book.
@@ -1204,9 +1266,13 @@ def convert(
             (nav_folder / f"{da_slug(book.book)}.html").write_text(
                 as_document(f"<div>{book_markup(book, prefix)}</div>\n"), encoding="utf-8"
             )
-    (output_root / "nav.html").write_text(
-        as_document(shell_nav_markup()), encoding="utf-8"
-    )
+    language_header = language_root / "nav.html"
+    language_header_written = force or not language_header.exists()
+    if language_header_written:
+        language_root.mkdir(parents=True, exist_ok=True)
+        language_header.write_text(
+            as_document(shell_header_markup()), encoding="utf-8"
+        )
     (output_root / "footer.html").write_text(
         as_document(shell_footer_markup()), encoding="utf-8"
     )
@@ -1224,12 +1290,12 @@ def convert(
     write_csv(
         reports / "manifest.csv",
         ["source", "output", "legacy_url", "title", "description", "assets", "internal_links"],
-        manifest_rows,
+        [manifest_rows[topic.route] for topic in topics],
     )
     write_csv(
         reports / "legacy-url-map.csv",
         ["source", "destination", "title"],
-        legacy_rows,
+        [legacy_rows[topic.route] for topic in topics],
     )
     write_csv(
         reports / "unresolved-links.csv",
@@ -1265,6 +1331,8 @@ def convert(
         "missingAltText": missing_alt_text,
         "unhandledElements": sum(unhandled.values()),
         "generatedCatalogs": len(catalogs),
+        "languageHeader": str(language_header),
+        "languageHeaderWritten": int(language_header_written),
     }
     (reports / "summary.json").write_text(
         json.dumps(summary, indent=2) + "\n", encoding="utf-8"
@@ -1278,6 +1346,11 @@ def main() -> int:
     )
     parser.add_argument("--source", required=True, type=Path, help="DITA source folder (contains the root map).")
     parser.add_argument("--output", required=True, type=Path, help="Empty staging folder outside the source.")
+    parser.add_argument(
+        "--language-output",
+        type=Path,
+        help="Language-level output folder for nav.html (default: parent of --output).",
+    )
     parser.add_argument("--map", default=DEFAULT_MAP, help=f"Root DITA map, relative to --source (default: {DEFAULT_MAP}).")
     parser.add_argument("--prefix", default="/help", help="URL prefix for generated content (default: /help).")
     parser.add_argument(
@@ -1290,12 +1363,24 @@ def main() -> int:
         help="Convert only one book: a folder named in the root map (for example UG) or a book .ditamap path.",
     )
     parser.add_argument("--limit", type=int, help="Convert only the first N topics for a smoke test.")
-    parser.add_argument("--force", action="store_true", help="Overwrite generated files in a non-empty output folder.")
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite generated files in output folders, including an existing language header.",
+    )
     args = parser.parse_args()
 
     try:
         summary = convert(
-            args.source, args.output, args.prefix, args.limit, args.force, args.map, args.robots, args.book
+            args.source,
+            args.output,
+            args.prefix,
+            args.limit,
+            args.force,
+            args.map,
+            args.robots,
+            args.book,
+            args.language_output,
         )
     except (OSError, ValueError) as error:
         print(f"Conversion failed: {error}", file=sys.stderr)
@@ -1307,6 +1392,8 @@ def main() -> int:
         "references plus {missingAltText} image alt-text issues to review.".format(**summary)
     )
     print(f"Preview page: {summary['prefix']}/index")
+    header_status = "generated" if summary["languageHeaderWritten"] else "existing, kept"
+    print(f"Language header ({header_status}): {summary['languageHeader']}")
     print(f"Reports: {Path(str(summary['output'])) / '_migration'}")
     return 0
 

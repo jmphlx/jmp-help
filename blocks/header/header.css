@@ -8,105 +8,91 @@ header .nav-wrapper {
   font-family: Arial, sans-serif;
 }
 
-header nav {
-  box-sizing: border-box;
-  display: grid;
-  grid-template:
-    'brand brand' 42px
-    'sections tools' 58px / minmax(0, 1fr) auto;
-  align-items: center;
-  max-width: 1180px;
-  height: 100px;
-  margin: auto;
-  padding: 4px 24px 0;
-}
-
-header nav p {
-  margin: 0;
-}
-
-header nav a:any-link {
-  text-decoration: none;
-}
-
-header .nav-brand {
-  grid-area: brand;
-  justify-self: center;
-}
-
-header .nav-brand .jmp-logo {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #111;
-}
-
-header .jmp-wordmark {
-  font-size: 39px;
-  font-style: italic;
-  font-weight: 800;
-  letter-spacing: -5px;
-  line-height: 1;
-}
-
-header .jmp-tagline {
-  color: #606060;
-  font-size: 10px;
-  font-style: italic;
-  line-height: 1.05;
-}
-
-header .nav-sections {
-  grid-area: sections;
-  min-width: 0;
-}
-
-header .nav-sections ul {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 26px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-header .nav-sections li {
-  white-space: nowrap;
-}
-
-header .nav-sections a:any-link {
-  color: #0876a8;
+header .jmp-corporate-nav {
+  width: 100%;
+  font-family: Arial, Helvetica, sans-serif;
   font-size: 15px;
   font-weight: 700;
 }
 
-header .nav-tools {
-  grid-area: tools;
-}
-
-header .nav-tools p {
+header .notPheader {
+  box-sizing: content-box;
   display: flex;
-  align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  width: auto;
+  height: 100px;
+  padding: 5px 16px 8px;
 }
 
-header .nav-tools a:any-link {
+header .jmp-logo {
+  display: block;
+  align-content: center;
+  width: 194px;
+  text-align: left;
+}
+
+header .jmp-logo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+header .header-menu {
+  align-content: center;
+}
+
+header .header-menu ul {
+  margin: 0;
+  padding: 0;
+}
+
+header .header-menu li {
   display: inline-block;
-  border: 2px solid #0876a8;
-  border-radius: 6px;
-  padding: 5px 11px;
-  color: #0876a8;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.2;
-  white-space: nowrap;
+  line-height: 34px;
 }
 
-header .nav-tools a.try-jmp {
-  border-color: #f04e23;
-  background: #f04e23;
+header .header-menu a:any-link {
+  padding: 8px 10px;
+  color: #007dc3;
+  text-decoration: none;
+  transition: color 0.3s;
+}
+
+header .header-menu a:hover {
+  color: #00347f;
+}
+
+header .header-menu li.try-jmp a,
+header .header-menu li.buy-jmp a {
+  border-radius: 5px;
+  padding: 6px 12px;
+  font-family: Arial, Helvetica, sans-serif;
+  transition: background-color 0.3s;
+}
+
+header .header-menu li.try-jmp a {
+  margin-left: 10px;
+  background-color: #ff5000;
   color: #fff;
+}
+
+header .header-menu li.try-jmp a:hover {
+  background-color: #d94500;
+  color: #fff;
+}
+
+header .header-menu li.buy-jmp a {
+  outline: 2px solid #0378cd;
+  outline-offset: -2px;
+  margin-left: 4px;
+  color: #0378cd;
+}
+
+header .header-menu li.buy-jmp a:hover {
+  outline: 2px solid #2eb3ff;
+  outline-offset: -2px;
+  margin-left: 4px;
+  color: #2eb3ff;
 }
 
 header .help-toolbar {
@@ -210,43 +196,68 @@ header .help-search-results a:any-link {
 }
 
 @media (width < 900px) {
-  header nav {
-    grid-template:
-      'brand' 42px
-      'sections' 38px
-      'tools' 40px / minmax(0, 1fr);
-    height: 120px;
-    padding: 4px 12px 0;
+  header .notPheader {
+    display: block;
   }
 
-  header .nav-sections {
-    overflow: auto hidden;
+  header .jmp-logo {
+    display: block;
+    float: none;
+    max-width: 150px;
+    height: 50px;
+    margin: 0 auto;
   }
 
-  header .nav-sections ul {
-    justify-content: flex-start;
-    gap: 18px;
-    width: max-content;
-    min-width: 100%;
-  }
-
-  header .nav-sections a:any-link {
-    font-size: 13px;
-  }
-
-  header .nav-tools p {
-    justify-content: center;
-  }
-
-  header .nav-tools a:any-link {
-    padding: 4px 10px;
-    font-size: 13px;
+  header .header-menu {
+    width: 100%;
+    height: 45px;
+    margin: 0 auto;
+    text-align: center;
   }
 
   header .help-toolbar {
     gap: 22px;
     height: 50px;
     padding: 0 16px;
+  }
+
+  header .header-menu li:first-child {
+    padding-left: 0;
+  }
+}
+
+@media (width <= 680px) {
+  header .header-menu {
+    overflow: hidden;
+    width: 90%;
+    height: 45px;
+    text-align: center;
+  }
+
+  header .header-menu li.try-jmp,
+  header .header-menu li.buy-jmp {
+    display: none;
+  }
+}
+
+@media (width <= 525px) {
+  header .header-menu {
+    scale: 95%;
+    width: 100%;
+    text-align: center;
+  }
+}
+
+@media (width <= 425px) {
+  header .header-menu {
+    scale: 100%;
+    width: 100%;
+    text-align: center;
+  }
+
+  header .header-menu li a {
+    padding: 5px;
+    font-size: 0.8em;
   }
 
   header .help-search-panel {

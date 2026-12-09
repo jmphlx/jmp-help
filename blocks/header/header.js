@@ -195,32 +195,40 @@ function createHelpToolbar(versionPrefix) {
 }
 
 /**
- * Loads the version-specific corporate navigation and Help toolbar.
+ * Loads the language-level corporate header and version-specific Help toolbar.
  * @param {Element} block The header block element
  */
 export default async function decorate(block) {
   const navMeta = getMetadata('nav');
-  const navPath = navMeta ? new URL(navMeta, window.location).pathname : '/nav';
-  const versionPrefix = navPath.replace(/\/nav\/?$/, '').replace(/\/$/, '');
+  const metadataNavPath = navMeta
+    ? new URL(navMeta, window.location).pathname.replace(/\/$/, '')
+    : '';
+  const pathSegments = window.location.pathname.split('/').filter(Boolean);
+  const language = pathSegments[0] || document.documentElement.lang || 'en';
+  const navPath = metadataNavPath.split('/').filter(Boolean).length === 2
+    ? metadataNavPath
+    : `/${language}/nav`;
+  const versionMeta = getMetadata('version');
+  const versionPrefix = versionMeta
+    ? new URL(versionMeta, window.location).pathname.replace(/\/$/, '')
+    : `/${pathSegments.slice(0, 2).join('/')}`;
   const fragment = await loadFragment(navPath);
 
   block.textContent = '';
-  if (!fragment) {
-    block.textContent = 'JMP Help navigation is unavailable.';
+  const headerContent = fragment?.querySelector('.notPheader');
+  if (!headerContent) {
+    block.textContent = 'JMP Help header is unavailable.';
     // eslint-disable-next-line no-console
-    console.error(`Header: navigation fragment not found at "${navPath}".`);
+    console.error(`Header: language-level fragment not found at "${navPath}".`);
     return;
   }
-  const nav = document.createElement('nav');
-  nav.id = 'nav';
-  nav.setAttribute('aria-label', 'JMP');
-  while (fragment.firstElementChild) nav.append(fragment.firstElementChild);
-  ['brand', 'sections', 'tools'].forEach((name, index) => {
-    nav.children[index]?.classList.add(`nav-${name}`);
-  });
 
   const navWrapper = document.createElement('div');
   navWrapper.className = 'nav-wrapper';
-  navWrapper.append(nav, createHelpToolbar(versionPrefix));
+  const corporateNav = document.createElement('nav');
+  corporateNav.className = 'jmp-corporate-nav';
+  corporateNav.setAttribute('aria-label', 'JMP corporate navigation');
+  corporateNav.append(headerContent);
+  navWrapper.append(corporateNav, createHelpToolbar(versionPrefix));
   block.append(navWrapper);
 }

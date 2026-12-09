@@ -37,7 +37,7 @@
   --heading-font-size-xs: 22px;
 
   /* nav height */
-  --nav-height: 150px;
+  --nav-height: 163px;
 }
 
 /* fallback fonts */
@@ -72,7 +72,7 @@
 
 @media (width < 900px) {
   :root {
-    --nav-height: 170px;
+    --nav-height: 163px;
   }
 }
 
