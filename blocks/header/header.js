@@ -9,8 +9,51 @@ const icons = {
   home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
 };
 
+const corporateLinks = [
+  { label: 'Learn JMP', href: 'https://community.jmp.com/t5/Learn-JMP/ct-p/learn-jmp' },
+  { label: 'Get Support', href: 'https://community.jmp.com/t5/Support/ct-p/jmp-support' },
+  { label: 'New in JMP', href: 'https://www.jmp.com/en_us/software/new-release/new-in-jmp.html' },
+  { label: 'Community', href: 'https://community.jmp.com' },
+  { label: 'Try JMP', href: 'https://www.jmp.com/en_us/download-jmp-free-trial.html', className: 'try-jmp' },
+  { label: 'Buy JMP', href: 'https://www.jmp.com/en_us/software/buy-jmp.html', className: 'buy-jmp' },
+];
+
 function iconMarkup(name) {
   return `<svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">${icons[name]}</svg>`;
+}
+
+function completeCorporateHeader(headerContent) {
+  headerContent.classList.add('notPheader');
+
+  const logo = headerContent.querySelector('.jmp-logo img, img');
+  if (logo) {
+    logo.src = '/blocks/header/jmp-logo.svg';
+    logo.alt = 'JMP Statistical Discovery';
+    logo.closest('a')?.classList.add('jmp-logo');
+  }
+
+  let menu = headerContent.querySelector('.header-menu');
+  if (!menu) {
+    menu = document.createElement('div');
+    menu.className = 'header-menu';
+    headerContent.append(menu);
+  }
+  if (menu.querySelector('a[href]')) return;
+
+  const list = document.createElement('ul');
+  corporateLinks.forEach(({ label, href, className }) => {
+    const item = document.createElement('li');
+    if (className) item.className = className;
+    const link = document.createElement('a');
+    link.href = href;
+    link.target = '_parent';
+    link.textContent = label;
+    item.append(link);
+    list.append(item);
+  });
+  menu.replaceChildren(list);
+  // eslint-disable-next-line no-console
+  console.warn('Header: imported language header has no links; restored the JMP menu.');
 }
 
 function createToolbarControl({
@@ -215,7 +258,8 @@ export default async function decorate(block) {
   const fragment = await loadFragment(navPath);
 
   block.textContent = '';
-  const headerContent = fragment?.querySelector('.notPheader');
+  const headerContent = fragment?.querySelector('.notPheader')
+    || fragment?.querySelector('.header-menu')?.parentElement;
   if (!headerContent) {
     block.textContent = 'JMP Help header is unavailable.';
     // eslint-disable-next-line no-console
@@ -223,6 +267,7 @@ export default async function decorate(block) {
     return;
   }
 
+  completeCorporateHeader(headerContent);
   const navWrapper = document.createElement('div');
   navWrapper.className = 'nav-wrapper';
   const corporateNav = document.createElement('nav');
