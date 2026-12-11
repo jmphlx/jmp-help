@@ -3,7 +3,8 @@
 
 The converter starts at a root DITA map, follows its map hierarchy to the
 topics it references, and renders each topic's XML body as plain HTML. It reads
-the Oxygen source files directly; no WebHelp export is needed.
+the Oxygen source files directly; no WebHelp export is needed. It also writes
+a version-scoped full-text search index from the rendered topic content.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from collections import Counter
 from datetime import date
 from functools import lru_cache
 from dataclasses import dataclass, field
+from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from typing import Optional, Union
 from urllib.parse import quote, unquote, urlsplit
@@ -249,6 +251,56 @@ def text_of(node: Optional[ET.Element]) -> str:
     if node is None:
         return ""
     return re.sub(r"\s+", " ", "".join(node.itertext())).strip()
+
+
+class SearchTextParser(HTMLParser):
+    """Extract rendered text while separating block elements into searchable words."""
+
+    BLOCK_TAGS = {
+        "blockquote",
+        "br",
+        "dd",
+        "div",
+        "dl",
+        "dt",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "li",
+        "ol",
+        "p",
+        "pre",
+        "table",
+        "td",
+        "th",
+        "tr",
+        "ul",
+    }
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, Optional[str]]]) -> None:
+        if tag in self.BLOCK_TAGS:
+            self.parts.append(" ")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in self.BLOCK_TAGS:
+            self.parts.append(" ")
+
+    def handle_data(self, data: str) -> None:
+        self.parts.append(data)
+
+
+def searchable_text(markup: str) -> str:
+    parser = SearchTextParser()
+    parser.feed(markup)
+    parser.close()
+    return re.sub(r"\s+", " ", "".join(parser.parts)).strip()
 
 
 def da_slug(name: str) -> str:
@@ -1020,7 +1072,7 @@ def page_markup(
     robots: str,
     previous: str = "",
     next_page: str = "",
-) -> str:
+) -> tuple[str, str]:
     category = category_for(topic)
     category_url = f"{context.prefix}/catalog/{da_slug(category)}"
     home_url = f"{context.prefix}/index"
@@ -1030,7 +1082,7 @@ def page_markup(
     )
     if topic.parent_route:
         crumbs += f' / <a href="{context.prefix}{topic.parent_route}">{html.escape(topic.parent_title)}</a>'
-    return (
+    markup = (
         side_nav_block(da_slug(category_for(topic)), context.prefix)
         + "<div>"
         f"<p>{crumbs}</p>"
@@ -1041,6 +1093,7 @@ def page_markup(
             topic.title, topic.description, robots, context.prefix, previous, next_page
         )
     )
+    return markup, searchable_text(body)
 
 
 def index_markup(topics: list[Topic], prefix: str) -> tuple[str, dict[str, str]]:
@@ -1054,7 +1107,6 @@ def index_markup(topics: list[Topic], prefix: str) -> tuple[str, dict[str, str]]
         "<div>",
         "<h1>JMP Help</h1>",
         "<p>Browse the guides or search the site for a topic.</p>",
-        '<div class="search"><div><div><a href="/query-index.json">Search index</a></div></div></div>',
         "<h2>Guides</h2>",
         "<ul>",
     ]
@@ -1207,6 +1259,7 @@ def convert(
     unhandled: Counter = Counter()
     manifest_rows: dict[str, dict[str, str]] = {}
     legacy_rows: dict[str, dict[str, str]] = {}
+    search_entries: list[dict[str, str]] = []
     topic_by_route = {topic.route: topic for topic in topics}
     listed_routes = set(page_routes)
     render_topics = [
@@ -1233,12 +1286,20 @@ def convert(
             figure_chapter=figure_chapter,
             figure_number=figure_number,
         )
-        page = page_markup(topic, context, robots, *neighbors.get(topic.route, ("", "")))
+        page, body_text = page_markup(
+            topic, context, robots, *neighbors.get(topic.route, ("", ""))
+        )
         figure_counts[chapter_root] = context.figure_number - 1
         target_relative = PurePosixPath(f"{topic.route.lstrip('/')}.html")
         target = output_root.joinpath(*target_relative.parts)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(as_document(page), encoding="utf-8")
+        search_entries.append({
+            "path": f"{prefix}{topic.route}",
+            "title": topic.title,
+            "description": topic.description,
+            "text": body_text,
+        })
         manifest_rows[topic.route] = {
             "source": topic.relative.as_posix(),
             "output": "/" + target_relative.as_posix(),
@@ -1253,6 +1314,21 @@ def convert(
             "destination": f"{prefix}{topic.route}",
             "title": topic.title,
         }
+
+    search_index = (
+        Path(__file__).resolve().parents[1]
+        / "search-index"
+        / PurePosixPath(prefix.strip("/"))
+    ).with_suffix(".json")
+    search_index.parent.mkdir(parents=True, exist_ok=True)
+    search_index.write_text(
+        json.dumps(
+            {"version": 1, "entries": search_entries},
+            ensure_ascii=False,
+            separators=(",", ":"),
+        ) + "\n",
+        encoding="utf-8",
+    )
 
     landing, catalogs = index_markup(topics, prefix)
     # Navigation fragments for the side-nav block: one library list and one tree per book.
@@ -1331,6 +1407,10 @@ def convert(
         "missingAltText": missing_alt_text,
         "unhandledElements": sum(unhandled.values()),
         "generatedCatalogs": len(catalogs),
+        "searchIndexEntries": len(search_entries),
+        "searchIndexBytes": search_index.stat().st_size,
+        "searchIndex": str(search_index),
+        "searchIndexUrl": f"/search-index/{prefix.strip('/')}.json",
         "languageHeader": str(language_header),
         "languageHeaderWritten": int(language_header_written),
     }
@@ -1392,6 +1472,10 @@ def main() -> int:
         "references plus {missingAltText} image alt-text issues to review.".format(**summary)
     )
     print(f"Preview page: {summary['prefix']}/index")
+    print(
+        f"Full-text search index ({summary['searchIndexEntries']} entries, "
+        f"{summary['searchIndexBytes']} bytes): {summary['searchIndexUrl']}"
+    )
     header_status = "generated" if summary["languageHeaderWritten"] else "existing, kept"
     print(f"Language header ({header_status}): {summary['languageHeader']}")
     print(f"Reports: {Path(str(summary['output'])) / '_migration'}")

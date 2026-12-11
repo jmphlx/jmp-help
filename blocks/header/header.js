@@ -72,13 +72,56 @@ function createToolbarControl({
   return control;
 }
 
-async function loadSearchIndex() {
-  const response = await fetch('/query-index.json');
+async function loadSearchIndex(versionPrefix) {
+  const response = await fetch(`/search-index${versionPrefix}.json`);
   if (!response.ok) {
     throw new Error(`Search index request failed: ${response.status}`);
   }
   const index = await response.json();
-  return Array.isArray(index.data) ? index.data : [];
+  if (index?.version !== 1 || !Array.isArray(index.entries)) {
+    throw new Error('Search index has an unsupported format.');
+  }
+  if (index.entries.some((entry) => (
+    typeof entry?.path !== 'string'
+    || typeof entry.title !== 'string'
+    || typeof entry.text !== 'string'
+  ))) {
+    throw new Error('Search index contains an invalid entry.');
+  }
+  return index.entries;
+}
+
+function searchTokens(query) {
+  return [...new Set(query.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) || [])];
+}
+
+function rankSearchEntry(entry, tokens, phrase) {
+  const title = entry.title.toLocaleLowerCase();
+  const description = (entry.description || '').toLocaleLowerCase();
+  const text = entry.text.toLocaleLowerCase();
+  const includesToken = (token) => (
+    title.includes(token) || description.includes(token) || text.includes(token)
+  );
+  if (!tokens.every(includesToken)) return 0;
+  const score = tokens.reduce((total, token) => (
+    total
+    + (title.includes(token) ? 12 : 0)
+    + (description.includes(token) ? 4 : 0)
+    + (text.includes(token) ? 1 : 0)
+  ), 0);
+  return score + (phrase && text.includes(phrase) ? 2 : 0);
+}
+
+function searchExcerpt(text, tokens, maxLength = 180) {
+  const lowerText = text.toLocaleLowerCase();
+  const positions = tokens
+    .map((token) => lowerText.indexOf(token))
+    .filter((index) => index >= 0);
+  if (!positions.length) return '';
+  const firstMatch = Math.min(...positions);
+  const start = Math.max(0, firstMatch - Math.floor(maxLength / 3));
+  const end = Math.min(text.length, start + maxLength);
+  return `${start > 0 ? '…' : ''}${text.slice(start, end).trim()}${end < text.length ? '…' : ''}`;
 }
 
 function createSearch(versionPrefix) {
@@ -121,12 +164,16 @@ function createSearch(versionPrefix) {
   };
   const renderResults = (entries, query) => {
     results.replaceChildren();
-    if (!query) return;
-    const matches = entries.filter((entry) => (
-      typeof entry.path === 'string'
-      && entry.path.startsWith(`${versionPrefix}/`)
-      && `${entry.title || ''} ${entry.description || ''}`.toLowerCase().includes(query)
-    )).slice(0, 10);
+    const tokens = searchTokens(query);
+    if (!tokens.length) return;
+    const normalizedQuery = query.toLocaleLowerCase().trim();
+    const matches = entries
+      .filter((entry) => entry.path.startsWith(`${versionPrefix}/`))
+      .map((entry) => ({ entry, score: rankSearchEntry(entry, tokens, normalizedQuery) }))
+      .filter(({ score }) => score > 0)
+      .sort((left, right) => right.score - left.score)
+      .slice(0, 10)
+      .map(({ entry }) => entry);
     if (!matches.length) {
       const empty = document.createElement('li');
       empty.textContent = 'No matching help pages.';
@@ -139,6 +186,12 @@ function createSearch(versionPrefix) {
       link.href = entry.path;
       link.textContent = entry.title || entry.path;
       item.append(link);
+      const excerptText = searchExcerpt(entry.text, searchTokens(query));
+      if (excerptText) {
+        const excerpt = document.createElement('p');
+        excerpt.textContent = excerptText;
+        item.append(excerpt);
+      }
       results.append(item);
     });
   };
@@ -156,10 +209,11 @@ function createSearch(versionPrefix) {
   input.addEventListener('input', async () => {
     const query = input.value.trim().toLowerCase();
     results.replaceChildren();
-    if (!query) return;
+    if (!searchTokens(query).length) return;
     try {
-      indexPromise ||= loadSearchIndex();
+      indexPromise ||= loadSearchIndex(versionPrefix);
       const entries = await indexPromise;
+      if (input.value.trim().toLowerCase() !== query) return;
       renderResults(entries, query);
     } catch (error) {
       indexPromise = null;

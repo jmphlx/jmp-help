@@ -190,6 +190,13 @@ header .help-search-results li {
   padding: 6px 0;
 }
 
+header .help-search-results p {
+  margin: 4px 0 0;
+  color: #555;
+  font-size: 0.9em;
+  line-height: 1.35;
+}
+
 header .help-search-results a:any-link {
   color: #0876a8;
   text-decoration: underline;
