@@ -321,6 +321,11 @@ export default async function decorate(block) {
     return;
   }
 
+  const logoLink = fragment.querySelector('.jmp-logo img, a img')?.closest('a');
+  if (logoLink && !headerContent.contains(logoLink)) {
+    headerContent.prepend(logoLink);
+  }
+
   completeCorporateHeader(headerContent);
   const navWrapper = document.createElement('div');
   navWrapper.className = 'nav-wrapper';
