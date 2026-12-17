@@ -920,14 +920,15 @@ def nav_item(node: NavNode, prefix: str) -> str:
 
 
 def library_markup(nav: list[NavNode], prefix: str, categories: set[str]) -> str:
-    """Every book, one level deep: books with a catalog link to it, the rest are plain text."""
+    """Render every book with its topic tree nested below the book heading."""
     items = []
     for book in nav:
         label = html.escape(book.title)
         if book.book in categories:
-            items.append(f'<li><a href="{prefix}/catalog/{da_slug(book.book)}">{label}</a></li>')
-        else:
-            items.append(f"<li>{label}</li>")
+            label = f'<a href="{prefix}/catalog/{da_slug(book.book)}">{label}</a>'
+        children = "".join(nav_item(child, prefix) for child in book.children)
+        nested_list = f"<ul>{children}</ul>" if children else ""
+        items.append(f"<li>{label}{nested_list}</li>")
     return f'<nav aria-label="Help topics"><ul>{"".join(items)}</ul></nav>'
 
 

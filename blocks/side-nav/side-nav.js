@@ -14,7 +14,7 @@ function normalizePath(path) {
   return path.replace(/\/+$/, '').replace(/\.html$/i, '') || '/';
 }
 
-function buildNavigationList(sourceList) {
+function buildNavigationList(sourceList, activeBook = '') {
   const list = document.createElement('ul');
   [...sourceList.children].forEach((item) => {
     if (item.tagName !== 'LI') return;
@@ -37,6 +37,8 @@ function buildNavigationList(sourceList) {
       const summary = document.createElement('summary');
       if (link) summary.append(link.cloneNode(true));
       else summary.textContent = label;
+      const linkPath = link ? normalizePath(new URL(link.href, window.location.href).pathname) : '';
+      details.open = Boolean(activeBook && linkPath.endsWith(`/catalog/${activeBook}`));
       details.append(summary, buildNavigationList(childList));
       navItem.append(details);
     } else if (link) {
@@ -158,7 +160,7 @@ function createPageLayout(block) {
 }
 
 /**
- * Loads the book-specific navigation fragment and expands the current page path.
+ * Loads the combined library navigation and expands the active book and page path.
  * @param {Element} block The side-nav block element
  */
 export default async function decorate(block) {
@@ -181,16 +183,16 @@ export default async function decorate(block) {
     return;
   }
 
-  const fragment = await loadFragment(`${navPrefix}/nav/${book}`);
+  const fragment = await loadFragment(`${navPrefix}/nav/library`);
   const sourceList = fragment?.querySelector('ul');
   if (!sourceList) {
-    showUnavailable(block, `Navigation fragment not found for "${book}".`);
+    showUnavailable(block, 'Library navigation fragment not found.');
     return;
   }
 
   const nav = document.createElement('nav');
   nav.setAttribute('aria-label', 'Help topics');
-  nav.append(buildNavigationList(sourceList));
+  nav.append(buildNavigationList(sourceList, book));
   markCurrentPage(nav);
   block.replaceChildren(nav);
   createPageLayout(block);
