@@ -12,6 +12,10 @@ footer .footer-menu ul {
   padding-inline-start: 40px;
 }
 
+footer .footer-menu {
+  display: flow-root;
+}
+
 footer .footer-menu li {
   display: inline-block;
   line-height: 34px;
