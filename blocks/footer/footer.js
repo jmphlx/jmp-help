@@ -1,47 +1,67 @@
 import { getMetadata } from '../../scripts/aem.js';
 import { loadFragment } from '../fragment/fragment.js';
 
-const legalLinks = ['Terms of Use', 'Privacy Statement', 'Contact Us'];
+const legalLinks = [
+  { id: 'terms-of-use', href: 'https://www.sas.com/en_us/legal/copyright.html' },
+  { id: 'privacy-statement', href: 'https://www.sas.com/privacy/' },
+  { id: 'contact-us', href: 'https://www.jmp.com/en/company/contact' },
+];
+
+const communityHref = 'https://community.jmp.com/';
+
+function findLink(fragment, { id, href }) {
+  return [...fragment.querySelectorAll('a[href]')].find((link) => (
+    (id && link.dataset.footerLink === id) || link.href === href
+  ));
+}
 
 function createFooterCommunity(fragment) {
-  const existingCommunity = fragment.querySelector('.footer-community');
-  if (existingCommunity) return existingCommunity;
+  const existingCommunity = fragment.querySelector(
+    '.footer-community, [data-footer-role="community"]',
+  );
+  if (existingCommunity) {
+    existingCommunity.classList.add('footer-community');
+    return existingCommunity;
+  }
 
-  const paragraph = [...fragment.querySelectorAll('p')].find((item) => (
-    item.textContent.includes('Want more information?')
-  ));
+  const communityLink = findLink(fragment, { href: communityHref });
+  const paragraph = communityLink?.closest('p');
   if (!paragraph) return null;
 
   const community = document.createElement('div');
   community.className = 'footer-community';
+  community.dataset.footerRole = 'community';
   community.append(paragraph.cloneNode(true));
   return community;
 }
 
 function createFooterMenu(fragment) {
-  const existingMenu = fragment.querySelector('.footer-menu');
-  if (existingMenu) return existingMenu;
+  const existingMenu = fragment.querySelector('.footer-menu, [data-footer-role="legal"]');
+  if (existingMenu) {
+    existingMenu.classList.add('footer-menu');
+    return existingMenu;
+  }
 
-  const copyright = [...fragment.querySelectorAll('p')].find((paragraph) => (
-    paragraph.textContent.includes('JMP Statistical Discovery LLC.')
-  ));
-  const links = new Map(
-    [...fragment.querySelectorAll('a[href]')].map((link) => [link.textContent.trim(), link]),
-  );
-  if (!copyright || legalLinks.some((label) => !links.has(label))) return null;
+  const links = legalLinks.map((item) => findLink(fragment, item));
+  const copyright = fragment.querySelector('[data-footer-copyright]')
+    || links[0]?.closest('p')?.previousElementSibling;
+  if (!copyright || copyright.querySelector('a') || links.some((link) => !link)) return null;
 
   const menu = document.createElement('div');
   menu.className = 'footer-menu';
+  menu.dataset.footerRole = 'legal';
   const list = document.createElement('ul');
   const copyrightItem = document.createElement('li');
+  copyrightItem.dataset.footerCopyright = '';
   copyrightItem.textContent = copyright.textContent.trim();
   list.append(copyrightItem);
-  legalLinks.forEach((label) => {
-    const item = document.createElement('li');
-    const link = links.get(label).cloneNode(true);
+  legalLinks.forEach((linkData, index) => {
+    const listItem = document.createElement('li');
+    const link = links[index].cloneNode(true);
+    link.dataset.footerLink = linkData.id;
     link.target = '_blank';
-    item.append(link);
-    list.append(item);
+    listItem.append(link);
+    list.append(listItem);
   });
   menu.append(list);
   return menu;

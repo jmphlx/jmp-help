@@ -976,16 +976,20 @@ def shell_header_markup() -> str:
 
 
 def shell_footer_markup() -> str:
-    """Render the JMP community callout and corporate legal footer."""
+    """Render the footer; data-footer-* attributes are stable hooks for translation-safe JS."""
     year = date.today().year
     return (
-        '<div class="footer-community"><p>Want more information? Have questions? Get answers in the JMP '
+        '<div class="footer-community" data-footer-role="community"><p>'
+        'Want more information? Have questions? Get answers in the JMP '
         'User Community (<a href="https://community.jmp.com/">community.jmp.com</a>).</p></div>'
-        '<div class="footer-menu"><ul>'
-        f"<li>&copy; {year} JMP Statistical Discovery LLC. All Rights Reserved.</li>"
-        '<li><a href="https://www.sas.com/en_us/legal/copyright.html" target="_blank">Terms of Use</a></li>'
-        '<li><a href="https://www.sas.com/privacy/" target="_blank">Privacy Statement</a></li>'
-        '<li><a href="https://www.jmp.com/en/company/contact" target="_blank">Contact Us</a></li>'
+        '<div class="footer-menu" data-footer-role="legal"><ul>'
+        f'<li data-footer-copyright>&copy; {year} JMP Statistical Discovery LLC. All Rights Reserved.</li>'
+        '<li><a data-footer-link="terms-of-use" href="https://www.sas.com/en_us/legal/copyright.html" '
+        'target="_blank">Terms of Use</a></li>'
+        '<li><a data-footer-link="privacy-statement" href="https://www.sas.com/privacy/" '
+        'target="_blank">Privacy Statement</a></li>'
+        '<li><a data-footer-link="contact-us" href="https://www.jmp.com/en/company/contact" '
+        'target="_blank">Contact Us</a></li>'
         "</ul></div>\n"
     )
 
