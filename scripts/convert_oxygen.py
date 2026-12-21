@@ -976,9 +976,11 @@ def shell_header_markup() -> str:
 
 
 def shell_footer_markup() -> str:
-    """Render the JMP corporate legal footer."""
+    """Render the JMP community callout and corporate legal footer."""
     year = date.today().year
     return (
+        '<div class="footer-community"><p>Want more information? Have questions? Get answers in the JMP '
+        'User Community (<a href="https://community.jmp.com/">community.jmp.com</a>).</p></div>'
         '<div class="footer-menu"><ul>'
         f"<li>&copy; {year} JMP Statistical Discovery LLC. All Rights Reserved.</li>"
         '<li><a href="https://www.sas.com/en_us/legal/copyright.html" target="_blank">Terms of Use</a></li>'

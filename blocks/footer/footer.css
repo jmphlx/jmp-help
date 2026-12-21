@@ -6,6 +6,26 @@ footer {
   font-weight: 700;
 }
 
+footer .footer-community {
+  box-sizing: border-box;
+  max-width: 1150px;
+  margin: 32px auto;
+  padding: 18px 24px;
+  background: #087fbd;
+  color: #fff;
+  text-align: center;
+}
+
+footer .footer-community p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+footer .footer-community a:any-link {
+  color: #fff;
+  text-decoration: underline;
+}
+
 footer .footer-menu ul {
   float: right;
   margin: 15px 0;
@@ -34,6 +54,10 @@ footer .footer-menu a:hover {
 }
 
 @media (width <= 900px) {
+  footer .footer-community {
+    margin: 24px 16px;
+  }
+
   footer .footer-menu ul {
     float: none;
     text-align: center;

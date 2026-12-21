@@ -3,6 +3,21 @@ import { loadFragment } from '../fragment/fragment.js';
 
 const legalLinks = ['Terms of Use', 'Privacy Statement', 'Contact Us'];
 
+function createFooterCommunity(fragment) {
+  const existingCommunity = fragment.querySelector('.footer-community');
+  if (existingCommunity) return existingCommunity;
+
+  const paragraph = [...fragment.querySelectorAll('p')].find((item) => (
+    item.textContent.includes('Want more information?')
+  ));
+  if (!paragraph) return null;
+
+  const community = document.createElement('div');
+  community.className = 'footer-community';
+  community.append(paragraph.cloneNode(true));
+  return community;
+}
+
 function createFooterMenu(fragment) {
   const existingMenu = fragment.querySelector('.footer-menu');
   if (existingMenu) return existingMenu;
@@ -51,15 +66,16 @@ export default async function decorate(block) {
     return;
   }
 
+  const footerCommunity = createFooterCommunity(fragment);
   const footerMenu = createFooterMenu(fragment);
-  if (!footerMenu) {
+  if (!footerCommunity || !footerMenu) {
     block.textContent = 'JMP Help footer is unavailable.';
     // eslint-disable-next-line no-console
-    console.error('Footer: legal footer markup was not found.');
+    console.error('Footer: community or legal footer markup was not found.');
     return;
   }
 
   const footer = document.createElement('div');
-  footer.append(footerMenu);
+  footer.append(footerCommunity, footerMenu);
   block.append(footer);
 }
