@@ -56,9 +56,59 @@ footer .footer-menu a:hover {
   color: #00347f;
 }
 
+footer .footer-back-to-top {
+  box-sizing: border-box;
+  position: fixed;
+  z-index: 12;
+  right: 50px;
+  bottom: 18px;
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border: 0;
+  border-radius: 4px;
+  padding: 8px;
+  background: #888;
+  color: #fff;
+  cursor: pointer;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 1s ease;
+}
+
+footer .footer-back-to-top.is-visible {
+  visibility: visible;
+  opacity: 1;
+}
+
+footer .footer-back-to-top:hover {
+  background: #555;
+}
+
+footer .footer-back-to-top:focus-visible {
+  outline: 2px solid #007dc3;
+  outline-offset: 2px;
+}
+
+footer .footer-back-to-top svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
 @media (width <= 900px) {
   footer .footer-community {
     margin: 24px 16px;
+  }
+
+  footer .footer-back-to-top {
+    right: 18px;
+    bottom: 8px;
   }
 
   .side-nav-layout .footer-community {
@@ -72,5 +122,11 @@ footer .footer-menu a:hover {
 
   footer .footer-menu li:first-child {
     display: block;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  footer .footer-back-to-top {
+    transition: none;
   }
 }

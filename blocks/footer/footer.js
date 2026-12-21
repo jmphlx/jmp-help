@@ -47,6 +47,29 @@ function createFooterMenu(fragment) {
   return menu;
 }
 
+function createBackToTopButton() {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'footer-back-to-top';
+  button.setAttribute('aria-label', 'Back to top');
+  button.title = 'Back to top';
+  button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">'
+    + '<path d="M12 19V5m-7 7 7-7 7 7"/></svg>';
+
+  const updateVisibility = () => {
+    button.classList.toggle('is-visible', window.scrollY > 80);
+  };
+  window.addEventListener('scroll', updateVisibility, { passive: true });
+  button.addEventListener('click', () => {
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 'auto'
+      : 'smooth';
+    window.scrollTo({ top: 0, behavior });
+  });
+  updateVisibility();
+  return button;
+}
+
 /**
  * loads and decorates the footer
  * @param {Element} block The footer block element
@@ -79,6 +102,6 @@ export default async function decorate(block) {
   const pageContent = document.querySelector('.side-nav-content');
   if (pageContent) pageContent.append(footerCommunity);
   else footer.append(footerCommunity);
-  footer.append(footerMenu);
+  footer.append(footerMenu, createBackToTopButton());
   block.append(footer);
 }
