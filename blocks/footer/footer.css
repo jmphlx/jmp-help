@@ -6,7 +6,8 @@ footer {
   font-weight: 700;
 }
 
-footer .footer-community {
+footer .footer-community,
+.side-nav-layout .footer-community {
   box-sizing: border-box;
   max-width: 1150px;
   margin: 32px auto;
@@ -16,12 +17,14 @@ footer .footer-community {
   text-align: center;
 }
 
-footer .footer-community p {
+footer .footer-community p,
+.side-nav-layout .footer-community p {
   margin: 0;
   line-height: 1.4;
 }
 
-footer .footer-community a:any-link {
+footer .footer-community a:any-link,
+.side-nav-layout .footer-community a:any-link {
   color: #fff;
   text-decoration: underline;
 }
@@ -56,6 +59,10 @@ footer .footer-menu a:hover {
 @media (width <= 900px) {
   footer .footer-community {
     margin: 24px 16px;
+  }
+
+  .side-nav-layout .footer-community {
+    margin: 24px 0;
   }
 
   footer .footer-menu ul {

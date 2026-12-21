@@ -76,6 +76,9 @@ export default async function decorate(block) {
   }
 
   const footer = document.createElement('div');
-  footer.append(footerCommunity, footerMenu);
+  const pageContent = document.querySelector('.side-nav-content');
+  if (pageContent) pageContent.append(footerCommunity);
+  else footer.append(footerCommunity);
+  footer.append(footerMenu);
   block.append(footer);
 }

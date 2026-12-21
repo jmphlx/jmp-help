@@ -11,16 +11,20 @@
 
 .side-nav-rail {
   box-sizing: border-box;
-  position: sticky;
+  position: fixed;
   top: var(--nav-height);
-  align-self: start;
-  height: calc(100vh - var(--nav-height));
+  bottom: 0;
+  left: 0;
+  z-index: 10;
+  width: 300px;
   overflow-y: auto;
   border-right: 1px solid #ddd;
+  background: #fff;
   padding: 8px 10px 16px;
 }
 
 .side-nav-content {
+  grid-column: 2;
   min-width: 0;
   max-width: 1200px;
   padding: 20px 32px 40px 6px;
@@ -28,6 +32,10 @@
 
 .side-nav-layout.is-nav-collapsed {
   grid-template-columns: minmax(0, 1fr);
+}
+
+.side-nav-layout.is-nav-collapsed .side-nav-content {
+  grid-column: 1;
 }
 
 .side-nav-layout.is-nav-collapsed .side-nav-rail {
@@ -172,6 +180,7 @@
   }
 
   .side-nav-content {
+    grid-column: 1;
     padding: 0 24px 40px;
   }
 }
